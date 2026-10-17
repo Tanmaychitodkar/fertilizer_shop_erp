@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+
+{% block title %}Sales Invoices - Fertilizer Shop ERP{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+    <div>
+        <h1 class="page-title">🧾 Sales Invoices</h1>
+        <div class="page-subtitle">History of all customer sales, cash receipts, and credit sales</div>
+    </div>
+    <div style="display: flex; gap: 0.5rem;">
+        <a href="{% url 'sales:customer_list' %}" class="btn btn-secondary">👥 Customers</a>
+        <a href="{% url 'sales:pos' %}" class="btn btn-primary">⚡ + New Sale (POS)</a>
+    </div>
+</div>
+
+<div class="kpi-grid">
+    <div class="kpi-card">
+        <div class="kpi-title">Total Sales Revenue</div>
+        <div class="kpi-value">₹{{ total_revenue|floatformat:2 }}</div>
+        <div class="kpi-sub">Total invoiced value</div>
+    </div>
+    <div class="kpi-card kpi-success">
+        <div class="kpi-title">Total Cash / Bank Received</div>
+        <div class="kpi-value">₹{{ total_received|floatformat:2 }}</div>
+        <div class="kpi-sub">Collected upfront on sales</div>
+    </div>
+    <div class="kpi-card {% if total_credit_due > 0 %}kpi-danger{% endif %}">
+        <div class="kpi-title">Uncollected Credit (Udhar)</div>
+        <div class="kpi-value">₹{{ total_credit_due|floatformat:2 }}</div>
+        <div class="kpi-sub">Pending customer dues</div>
+    </div>
+</div>
+
+<form method="get" class="filter-bar">
+    <div style="flex: 2;">
+        <label class="form-label">Search Invoice #, Customer Name or Phone</label>
+        <input type="text" name="q" value="{{ search_query }}" class="form-control" placeholder="Search...">
+    </div>
+    <div style="flex: 1;">
+        <label class="form-label">Payment Status</label>
+        <select name="status" class="form-select">
+            <option value="">-- All Statuses --</option>
+            <option value="PAID" {% if status_filter == 'PAID' %}selected{% endif %}>Paid</option>
+            <option value="PARTIAL" {% if status_filter == 'PARTIAL' %}selected{% endif %}>Partial</option>
+            <option value="UNPAID" {% if status_filter == 'UNPAID' %}selected{% endif %}>Unpaid (Credit)</option>
+        </select>
+    </div>
+    <div style="flex: 1;">
+        <label class="form-label">Payment Mode</label>
+        <select name="mode" class="form-select">
+            <option value="">-- All Modes --</option>
+            <option value="CASH" {% if mode_filter == 'CASH' %}selected{% endif %}>Cash</option>
+            <option value="UPI" {% if mode_filter == 'UPI' %}selected{% endif %}>UPI / Bank</option>
+            <option value="CREDIT" {% if mode_filter == 'CREDIT' %}selected{% endif %}>Credit</option>
+            <option value="PARTIAL" {% if mode_filter == 'PARTIAL' %}selected{% endif %}>Partial</option>
+        </select>
+    </div>
+    <div>
+        <button type="submit" class="btn btn-primary">Filter</button>
+        {% if search_query or status_filter or mode_filter %}
+        <a href="{% url 'sales:sale_list' %}" class="btn btn-outline">Clear</a>
+        {% endif %}
+    </div>
+</form>
+
+<div class="card">
+    <div class="card-body" style="padding: 0;">
+        <div class="table-responsive">
+            <table class="erp-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Invoice #</th>
+                        <th>Customer</th>
+                        <th class="text-center">Items</th>
+                        <th class="text-right">Total Amount</th>
+                        <th class="text-right">Paid</th>
+                        <th class="text-right">Balance Due</th>
+                        <th class="text-center">Payment Status</th>
+                        <th class="text-center">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in sales %}
+                    <tr>
+                        <td style="white-space: nowrap;">{{ s.sale_date|date:"d M Y" }}</td>
+                        <td>
+                            <a href="{% url 'sales:sale_invoice' s.pk %}">
+                                <strong>#{{ s.invoice_number }}</strong>
+                            </a>
+                        </td>
+                        <td>
+                            {% if s.customer %}
+                            <a href="{% url 'sales:customer_detail' s.customer.pk %}">
+                                <strong>{{ s.customer_name }}</strong>
+                            </a>
+                            {% else %}
+                            {{ s.customer_name|default:"Walk-in Customer" }}
+                            {% endif %}
+                            {% if s.customer_phone %}
+                            <div style="font-size: 0.75rem; color: #64748b;">{{ s.customer_phone }}</div>
+                            {% endif %}
+                        </td>
+                        <td class="text-center">
+                            <span class="badge badge-secondary">{{ s.items.count }} items</span>
+                        </td>
+                        <td class="text-right"><strong>₹{{ s.total_amount|floatformat:2 }}</strong></td>
+                        <td class="text-right" style="color: #059669;">₹{{ s.paid_amount|floatformat:2 }}</td>
+                        <td class="text-right">
+                            {% if s.balance_due > 0 %}
+                            <strong style="color: #dc2626;">₹{{ s.balance_due|floatformat:2 }}</strong>
+                            {% else %}
+                            <span style="color: #64748b;">₹0.00</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center">
+                            {% if s.payment_status == 'PAID' %}
+                            <span class="badge badge-success">Paid ({{ s.payment_mode }})</span>
+                            {% elif s.payment_status == 'PARTIAL' %}
+                            <span class="badge badge-warning">Partial</span>
+                            {% else %}
+                            <span class="badge badge-danger">Credit / Udhar</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center">
+                            <a href="{% url 'sales:sale_invoice' s.pk %}" class="btn btn-primary btn-sm">🖨️ View / Print</a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="9" class="text-center" style="padding: 2.5rem; color: #64748b;">
+                            No sales records found. <a href="{% url 'sales:pos' %}">Start a new POS sale now</a>.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

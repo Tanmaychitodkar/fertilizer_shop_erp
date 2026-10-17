@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+
+{% block title %}Suppliers & Payables - Fertilizer Shop ERP{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+    <div>
+        <h1 class="page-title">🏭 Suppliers & Payables</h1>
+        <div class="page-subtitle">Manage fertilizer manufacturers, distributors, and track outstanding payables</div>
+    </div>
+    <div style="display: flex; gap: 0.5rem;">
+        <a href="{% url 'purchases:purchase_create' %}" class="btn btn-secondary">+ Inward Purchase</a>
+        <a href="{% url 'purchases:supplier_create' %}" class="btn btn-primary">+ Register Supplier</a>
+    </div>
+</div>
+
+<div class="kpi-grid">
+    <div class="kpi-card">
+        <div class="kpi-title">Total Suppliers</div>
+        <div class="kpi-value">{{ suppliers_count }}</div>
+        <div class="kpi-sub">Active vendors</div>
+    </div>
+    <div class="kpi-card {% if total_payable_sum > 0 %}kpi-danger{% endif %}">
+        <div class="kpi-title">Total Amount Owed to Suppliers</div>
+        <div class="kpi-value">₹{{ total_payable_sum|floatformat:2 }}</div>
+        <div class="kpi-sub">Total payables across all suppliers</div>
+    </div>
+</div>
+
+<form method="get" class="filter-bar">
+    <div style="flex: 2;">
+        <label class="form-label">Search Supplier Name or Phone</label>
+        <input type="text" name="q" value="{{ search_query }}" class="form-control" placeholder="Search by name, phone...">
+    </div>
+    <div>
+        <button type="submit" class="btn btn-primary">Search</button>
+        {% if search_query %}
+        <a href="{% url 'purchases:supplier_list' %}" class="btn btn-outline">Clear</a>
+        {% endif %}
+    </div>
+</form>
+
+<div class="card">
+    <div class="card-body" style="padding: 0;">
+        <div class="table-responsive">
+            <table class="erp-table">
+                <thead>
+                    <tr>
+                        <th>Supplier Name</th>
+                        <th>Phone</th>
+                        <th class="text-right">Opening Balance</th>
+                        <th class="text-right">Total Purchases</th>
+                        <th class="text-right">Total Paid</th>
+                        <th class="text-right">Current Payable Balance</th>
+                        <th class="text-center">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in suppliers_data %}
+                    <tr>
+                        <td>
+                            <a href="{% url 'purchases:supplier_detail' item.supplier.pk %}">
+                                <strong>{{ item.supplier.name }}</strong>
+                            </a>
+                        </td>
+                        <td>{{ item.supplier.phone|default:"-" }}</td>
+                        <td class="text-right">₹{{ item.supplier.opening_balance }}</td>
+                        <td class="text-right">₹{{ item.total_purchases|floatformat:2 }}</td>
+                        <td class="text-right">₹{{ item.total_paid|floatformat:2 }}</td>
+                        <td class="text-right">
+                            {% if item.current_balance > 0 %}
+                            <strong style="color: #dc2626; font-size: 1.05rem;">₹{{ item.current_balance|floatformat:2 }}</strong>
+                            <div style="font-size: 0.72rem; color: #dc2626;">We owe supplier</div>
+                            {% elif item.current_balance < 0 %}
+                            <strong style="color: #059669; font-size: 1.05rem;">₹{{ item.current_balance|floatformat:2 }}</strong>
+                            <div style="font-size: 0.72rem; color: #059669;">Advance / Credit</div>
+                            {% else %}
+                            <span style="color: #64748b; font-weight: 600;">₹0.00 (Settled)</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center">
+                            <a href="{% url 'purchases:supplier_detail' item.supplier.pk %}" class="btn btn-primary btn-sm">Ledger Statement</a>
+                            <a href="{% url 'purchases:supplier_edit' item.supplier.pk %}" class="btn btn-outline btn-sm">Edit</a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="text-center" style="padding: 2.5rem; color: #64748b;">
+                            No suppliers found. <a href="{% url 'purchases:supplier_create' %}">Register your first supplier</a>.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

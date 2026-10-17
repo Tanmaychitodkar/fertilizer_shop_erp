@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+
+{% block title %}Calculate & Review Credit Interest - {{ customer.name }}{% endblock %}
+
+{% block content %}
+<div style="max-width: 980px; margin: 0 auto;">
+    <div style="margin-bottom: 1.25rem;">
+        <a href="{% url 'sales:customer_detail' customer.pk %}" style="font-size: 0.85rem;">← Back to {{ customer.name }}'s Ledger</a>
+        <h1 class="page-title" style="margin-top: 0.5rem;">📈 Credit Interest Review & Approval</h1>
+        <div class="page-subtitle">
+            Customer: <strong>{{ customer.name }}</strong> &nbsp;|&nbsp; 
+            Agreed Rate: <strong>{{ calc_result.rate }}% / month</strong> &nbsp;|&nbsp; 
+            Grace Period: <strong>{{ calc_result.grace_days }} days</strong>
+        </div>
+    </div>
+
+    <!-- Date Selection Form (Recalculate GET) -->
+    <div class="card" style="margin-bottom: 1.25rem;">
+        <div class="card-body" style="padding: 1rem 1.25rem;">
+            <form method="get" style="display: flex; gap: 1rem; align-items: flex-end;">
+                <div>
+                    <label class="form-label" style="font-weight: 700;">Calculate Interest As Of Date:</label>
+                    <input type="date" name="as_of_date" class="form-control" value="{{ as_of_date }}" style="width: 180px;" required>
+                </div>
+                <button type="submit" class="btn btn-secondary">🔄 Recalculate Preview</button>
+                <div style="font-size: 0.8rem; color: #64748b; padding-bottom: 0.35rem;">
+                    Preview only. Interest will NOT be added to the ledger until you click "Approve & Post Interest" below.
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Formula & Policy Card -->
+    <div class="card" style="background: #f8fafc; border-left: 4px solid #0284c7; margin-bottom: 1.25rem;">
+        <div class="card-body" style="padding: 0.9rem 1.25rem; font-size: 0.85rem; color: #334155;">
+            <strong>Calculation Method:</strong> Simple interest is calculated on <em>eligible unpaid principal</em> only. Previously accrued or posted interest is strictly excluded.
+            <div style="margin-top: 0.25rem; font-family: monospace; color: #0369a1;">
+                Daily Rate = (Monthly Rate / 100) / 30 &nbsp;|&nbsp; Interest = Unpaid Principal × (Monthly Rate / 100) × (Overdue Days / 30)
+            </div>
+        </div>
+    </div>
+
+    <!-- Eligible Invoices Breakdown -->
+    <div class="card" style="margin-bottom: 1.5rem;">
+        <div class="card-header">
+            <div class="card-title">Eligible Unpaid Invoices & Overdue Calculation</div>
+        </div>
+        <div class="card-body" style="padding: 0;">
+            <div class="table-responsive">
+                <table class="erp-table">
+                    <thead>
+                        <tr>
+                            <th>Invoice #</th>
+                            <th>Invoice Date</th>
+                            <th>Grace End Date</th>
+                            <th class="text-right">Unpaid Principal</th>
+                            <th>Overdue Period</th>
+                            <th class="text-center">Days Overdue</th>
+                            <th class="text-right">Rate</th>
+                            <th class="text-right">Proposed Interest</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in calc_result.items %}
+                        <tr style="{% if item.eligible_for_charge %}background: #fffbeb;{% endif %}">
+                            <td>
+                                {% if item.sale %}
+                                <a href="{% url 'sales:sale_invoice' item.sale.pk %}" target="_blank">
+                                    <strong>{{ item.reference }}</strong>
+                                </a>
+                                {% else %}
+                                <strong>{{ item.reference }}</strong>
+                                {% endif %}
+                            </td>
+                            <td>{{ item.invoice_date|date:"d M Y" }}</td>
+                            <td>{{ item.due_date|date:"d M Y" }}</td>
+                            <td class="text-right"><strong>₹{{ item.principal|floatformat:2 }}</strong></td>
+                            <td style="font-size: 0.8rem; color: #475569;">
+                                {% if item.days_overdue > 0 %}
+                                {{ item.period_start_date|date:"d M Y" }} to {{ item.period_end_date|date:"d M Y" }}
+                                {% else %}
+                                -
+                                {% endif %}
+                            </td>
+                            <td class="text-center">
+                                {% if item.days_overdue > 0 %}
+                                <strong style="color: #dc2626;">{{ item.days_overdue }} days</strong>
+                                {% else %}
+                                <span style="color: #64748b;">0 days</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-right">{{ item.rate }}%/mo</td>
+                            <td class="text-right">
+                                {% if item.interest_amount > 0 %}
+                                <strong style="color: #d97706; font-size: 1.05rem;">₹{{ item.interest_amount|floatformat:2 }}</strong>
+                                {% else %}
+                                <span style="color: #64748b;">₹0.00</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if item.eligible_for_charge %}
+                                <span class="badge badge-warning">Charge Eligible</span>
+                                {% else %}
+                                <span class="badge badge-secondary">{{ item.status }}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="9" class="text-center" style="padding: 2.5rem; color: #64748b;">
+                                No unpaid invoices found for this customer.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr style="background: #f8fafc; font-weight: 700; font-size: 1rem;">
+                            <td colspan="3" class="text-right">Total Unpaid Principal:</td>
+                            <td class="text-right" style="color: #1e293b;">₹{{ calc_result.total_principal|floatformat:2 }}</td>
+                            <td colspan="3" class="text-right">Total Proposed Interest to Post:</td>
+                            <td class="text-right" style="color: #d97706; font-size: 1.15rem;">₹{{ calc_result.total_proposed_interest|floatformat:2 }}</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Approval & Post Section -->
+    <div class="card" style="border: 2px solid {% if calc_result.total_proposed_interest > 0 %}#059669{% else %}#e2e8f0{% endif %};">
+        <div class="card-header" style="background: {% if calc_result.total_proposed_interest > 0 %}#ecfdf5{% else %}#f8fafc{% endif %};">
+            <div class="card-title" style="color: #065f46;">Approval & Ledger Posting</div>
+        </div>
+        <div class="card-body">
+            {% if calc_result.total_proposed_interest > 0 %}
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="approve_and_post">
+                <input type="hidden" name="as_of_date" value="{{ as_of_date }}">
+
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+                    <div>
+                        <div style="font-size: 0.85rem; color: #64748b;">Total Interest to be Debited to Customer Ledger:</div>
+                        <div style="font-size: 1.8rem; font-weight: 800; color: #059669;">
+                            ₹{{ calc_result.total_proposed_interest|floatformat:2 }}
+                        </div>
+                        <div style="font-size: 0.8rem; color: #475569; margin-top: 0.2rem;">
+                            New Total Customer Due will become: <strong>₹{{ customer.current_balance|add:calc_result.total_proposed_interest|floatformat:2 }}</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Audit Notes / Reason (Optional):</label>
+                    <input type="text" name="notes" class="form-control" placeholder="e.g. Monthly interest charged post harvest grace period">
+                </div>
+
+                <div style="display: flex; gap: 0.75rem; align-items: center; margin-top: 1.25rem;">
+                    <button type="submit" class="btn btn-primary btn-lg" onclick="return confirm('Confirm posting ₹{{ calc_result.total_proposed_interest|floatformat:2 }} interest to {{ customer.name }}\'s ledger?');">
+                        ✅ Approve & Post Interest to Ledger
+                    </button>
+                    <a href="{% url 'sales:customer_detail' customer.pk %}" class="btn btn-outline">Cancel</a>
+                </div>
+            </form>
+            {% else %}
+            <div style="text-align: center; padding: 1.5rem; color: #64748b;">
+                <div style="font-size: 1.5rem; margin-bottom: 0.5rem;">ℹ️</div>
+                <strong>No interest eligible to post as of {{ as_of_date }}.</strong>
+                <p style="font-size: 0.85rem; margin-top: 0.25rem;">
+                    All invoices are either within their {{ calc_result.grace_days }}-day grace period, fully paid, or already charged up to date.
+                </p>
+                <div style="margin-top: 1rem;">
+                    <a href="{% url 'sales:customer_detail' customer.pk %}" class="btn btn-outline">Return to Customer Ledger</a>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

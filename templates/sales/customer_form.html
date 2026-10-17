@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }} - Fertilizer Shop ERP{% endblock %}
+
+{% block content %}
+<div style="max-width: 650px; margin: 0 auto;">
+    <div style="margin-bottom: 1.25rem;">
+        <a href="{% url 'sales:customer_list' %}" style="font-size: 0.85rem;">← Back to Customers</a>
+        <h1 class="page-title" style="margin-top: 0.5rem;">{{ title }}</h1>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                <div class="form-group">
+                    <label class="form-label">Farmer / Customer Name *</label>
+                    <input type="text" name="name" class="form-control" value="{{ customer.name|default:'' }}" placeholder="e.g. Ramesh Patil, Kisan Krishi Seva..." required autofocus>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-col">
+                        <label class="form-label">Mobile Number</label>
+                        <input type="text" name="phone" class="form-control" value="{{ customer.phone|default:'' }}" placeholder="e.g. 9876543210">
+                    </div>
+                    <div class="form-col">
+                        <label class="form-label">Credit Limit (₹)</label>
+                        <input type="number" step="0.01" name="credit_limit" class="form-control" value="{{ customer.credit_limit|default:'0.00' }}">
+                        <small style="color: #64748b; font-size: 0.75rem;">Max credit allowed (0 for unlimited)</small>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-col">
+                        <label class="form-label">Opening Udhar / Credit Balance (₹)</label>
+                        <input type="number" step="0.01" name="opening_balance" class="form-control" value="{{ customer.opening_balance|default:'0.00' }}">
+                        <small style="color: #64748b; font-size: 0.75rem;">Positive = owes money; Negative = advance</small>
+                    </div>
+                    <div class="form-col">
+                        <label class="form-label">Date of Old Debt / Opening Balance</label>
+                        <input type="date" name="opening_balance_date" class="form-control" value="{{ customer.opening_balance_date|date:'Y-m-d'|default:'' }}">
+                        <small style="color: #64748b; font-size: 0.75rem;">Actual historical date taken by customer</small>
+                    </div>
+                    <div class="form-col">
+                        <label class="form-label">Old Book / Register Ref (Optional)</label>
+                        <input type="text" name="opening_balance_reference" class="form-control" value="{{ customer.opening_balance_reference|default:'' }}" placeholder="e.g. Bahi Khata #2 Pg 45">
+                        <small style="color: #64748b; font-size: 0.75rem;">For audit & farmer trust</small>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Village / Farm Address</label>
+                    <textarea name="address" class="form-control" rows="2" placeholder="Village, Taluka, District details">{{ customer.address|default:'' }}</textarea>
+                </div>
+
+                <!-- Credit Interest Settings -->
+                <div style="background: #f8fafc; border: 1px solid var(--border-color); border-radius: 6px; padding: 1rem; margin-bottom: 1rem;">
+                    <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem;">
+                        <input type="checkbox" name="interest_enabled" id="id_interest_enabled" value="1" {% if customer.interest_enabled %}checked{% endif %} style="width: 18px; height: 18px; cursor: pointer;">
+                        <label for="id_interest_enabled" style="font-weight: 700; cursor: pointer; margin-bottom: 0; color: #065f46;">
+                            📈 Enable Credit Interest for this Customer
+                        </label>
+                    </div>
+                    <div style="font-size: 0.78rem; color: #64748b; margin-bottom: 0.75rem;">
+                        Disabled by default. Apply simple monthly interest only as per agreed customer terms and applicable law.
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-col">
+                            <label class="form-label">Monthly Interest Rate (%)</label>
+                            <input type="number" step="0.01" name="monthly_interest_rate" class="form-control" value="{{ customer.monthly_interest_rate|default:'1.50' }}">
+                            <small style="color: #64748b; font-size: 0.75rem;">Default: 1.5% per month (18%/yr)</small>
+                        </div>
+                        <div class="form-col">
+                            <label class="form-label">Grace Period (Days)</label>
+                            <input type="number" name="grace_period_days" class="form-control" value="{{ customer.grace_period_days|default:'30' }}">
+                            <small style="color: #64748b; font-size: 0.75rem;">No interest charged within this period</small>
+                        </div>
+                        <div class="form-col">
+                            <label class="form-label">Interest Start Date (Optional)</label>
+                            <input type="date" name="interest_start_date" class="form-control" value="{{ customer.interest_start_date|date:'Y-m-d'|default:'' }}">
+                            <small style="color: #64748b; font-size: 0.75rem;">Date from which calculation begins</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Notes / Crop Details</label>
+                    <textarea name="notes" class="form-control" rows="2" placeholder="Land acreage, primary crops (e.g. Cotton, Soybean, Wheat)...">{{ customer.notes|default:'' }}</textarea>
+                </div>
+
+                <div style="margin-top: 1.5rem; display: flex; gap: 0.75rem;">
+                    <button type="submit" class="btn btn-primary" style="padding: 0.6rem 1.5rem;">Save Customer</button>
+                    <a href="{% url 'sales:customer_list' %}" class="btn btn-outline">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

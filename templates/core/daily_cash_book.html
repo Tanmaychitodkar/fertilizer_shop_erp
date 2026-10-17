@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+
+{% block title %}Daily Cash Book (Rojmel) - {{ target_date|date:"d M Y" }} - Fertilizer Shop ERP{% endblock %}
+
+{% block content %}
+<!-- Top Header & Date Navigation -->
+<div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 1rem;">
+    <div>
+        <a href="{% url 'dashboard' %}" class="no-print" style="font-size: 0.85rem;">← Back to Dashboard</a>
+        <h1 class="page-title" style="margin-top: 0.4rem;">📖 Daily Cash Book (Rojmel / Daybook)</h1>
+        <div class="page-subtitle">
+            Daily cash in-hand tally, sales collections, supplier purchase payments, and shop expenses
+        </div>
+    </div>
+    <div class="no-print" style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+        <!-- Date Selector Form -->
+        <form method="get" style="display: flex; gap: 0.5rem; align-items: center;">
+            <a href="?date={{ prev_date }}" class="btn btn-outline btn-sm" title="Previous Day">◀ Yesterday</a>
+            <input type="date" name="date" class="form-control" value="{{ target_date_str }}" style="width: 160px; padding: 0.35rem 0.5rem;" onchange="this.form.submit()">
+            <a href="?date={{ next_date }}" class="btn btn-outline btn-sm" title="Next Day">Tomorrow ▶</a>
+            {% if target_date_str != today %}
+            <a href="{% url 'daily_cash_book' %}" class="btn btn-secondary btn-sm">Today</a>
+            {% endif %}
+        </form>
+        <button onclick="window.print()" class="btn btn-primary btn-sm">🖨️ Print Daybook</button>
+    </div>
+</div>
+
+<!-- Primary Daily KPI Summary Cards -->
+<div class="kpi-grid" style="margin-bottom: 1.5rem;">
+    <div class="kpi-card kpi-success">
+        <div class="kpi-title">Total Money In (Jama)</div>
+        <div class="kpi-value">₹{{ total_money_in|floatformat:2 }}</div>
+        <div class="kpi-sub">Sales cash/UPI + customer udhar recovered</div>
+    </div>
+    <div class="kpi-card kpi-warning">
+        <div class="kpi-title">Total Money Spent (Kharch / Naame)</div>
+        <div class="kpi-value">₹{{ total_money_out|floatformat:2 }}</div>
+        <div class="kpi-sub">Supplier purchases + supplier dues + expenses</div>
+    </div>
+    <div class="kpi-card {% if net_daily_cash >= 0 %}kpi-info{% else %}kpi-danger{% endif %}">
+        <div class="kpi-title">Net Daily Cash in Drawer (Galla)</div>
+        <div class="kpi-value">₹{{ net_daily_cash|floatformat:2 }}</div>
+        <div class="kpi-sub">
+            {% if net_daily_cash >= 0 %}
+            ✅ In-hand cash surplus for {{ target_date|date:"d M Y" }}
+            {% else %}
+            ⚠️ Cash deficit (outflow exceeded inflow)
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Two-Column Side-by-Side Rojmel / Daybook Table -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(450px, 1fr)); gap: 1.25rem; margin-bottom: 1.5rem;">
+    <!-- LEFT: MONEY IN (JAMA) -->
+    <div class="card" style="border-top: 4px solid #10b981;">
+        <div class="card-header" style="background: #ecfdf5; display: flex; justify-content: space-between; align-items: center;">
+            <div class="card-title" style="color: #065f46;">
+                📥 Money Received (Jama / Cash In)
+            </div>
+            <strong style="color: #047857; font-size: 1.1rem;">₹{{ total_money_in|floatformat:2 }}</strong>
+        </div>
+        <div class="card-body" style="padding: 0;">
+            <div class="table-responsive">
+                <table class="erp-table">
+                    <thead>
+                        <tr>
+                            <th>Source / Reference</th>
+                            <th>Customer</th>
+                            <th>Mode</th>
+                            <th class="text-right">Amount (₹)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- 1. Sales Bills with Cash Collected Today -->
+                        {% for s in sales_today %}
+                        <tr>
+                            <td>
+                                <a href="{% url 'sales:sale_invoice' s.pk %}">
+                                    <strong>#{{ s.invoice_number }}</strong>
+                                </a>
+                                <div style="font-size: 0.72rem; color: #64748b;">Sale Bill (Total: ₹{{ s.total_amount }})</div>
+                            </td>
+                            <td>{{ s.customer_name|default:"Cash Walk-in" }}</td>
+                            <td><span class="badge badge-success">{{ s.payment_mode }}</span></td>
+                            <td class="text-right"><strong>₹{{ s.paid_amount|floatformat:2 }}</strong></td>
+                        </tr>
+                        {% endfor %}
+
+                        <!-- 2. Customer Debt (Udhar) Recoveries -->
+                        {% for cp in cust_payments_today %}
+                        <tr style="background: #f0fdf4;">
+                            <td>
+                                <strong>Udhar Recovery</strong>
+                                <div style="font-size: 0.72rem; color: #64748b;">{{ cp.reference_number|default:"Direct Receipt" }}</div>
+                            </td>
+                            <td>
+                                <a href="{% url 'sales:customer_detail' cp.customer.pk %}">
+                                    <strong>{{ cp.customer.name }}</strong>
+                                </a>
+                            </td>
+                            <td><span class="badge badge-info">{{ cp.payment_mode }}</span></td>
+                            <td class="text-right"><strong>₹{{ cp.amount|floatformat:2 }}</strong></td>
+                        </tr>
+                        {% endfor %}
+
+                        {% if not sales_today and not cust_payments_today %}
+                        <tr>
+                            <td colspan="4" class="text-center" style="padding: 2rem; color: #64748b;">
+                                No money received on {{ target_date|date:"d M Y" }}.
+                            </td>
+                        </tr>
+                        {% endif %}
+                    </tbody>
+                    <tfoot>
+                        <tr style="background: #f8fafc; font-weight: 700;">
+                            <td colspan="3" class="text-right">Total Cash In (Jama):</td>
+                            <td class="text-right" style="color: #059669; font-size: 1.05rem;">
+                                ₹{{ total_money_in|floatformat:2 }}
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- RIGHT: MONEY OUT (KHARCH / NAAME) -->
+    <div class="card" style="border-top: 4px solid #f59e0b;">
+        <div class="card-header" style="background: #fffbeb; display: flex; justify-content: space-between; align-items: center;">
+            <div class="card-title" style="color: #92400e;">
+                📤 Money Spent (Kharch / Cash Out)
+            </div>
+            <strong style="color: #b45309; font-size: 1.1rem;">₹{{ total_money_out|floatformat:2 }}</strong>
+        </div>
+        <div class="card-body" style="padding: 0;">
+            <div class="table-responsive">
+                <table class="erp-table">
+                    <thead>
+                        <tr>
+                            <th>Reason / Type</th>
+                            <th>Recipient / Details</th>
+                            <th>Mode</th>
+                            <th class="text-right">Amount (₹)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- 1. Supplier Purchases Paid Today -->
+                        {% for p in purchases_today %}
+                        <tr>
+                            <td>
+                                <a href="{% url 'purchases:purchase_detail' p.pk %}">
+                                    <strong>Bill #{{ p.invoice_number }}</strong>
+                                </a>
+                                <div style="font-size: 0.72rem; color: #64748b;">Stock Purchase (Bill: ₹{{ p.total_amount }})</div>
+                            </td>
+                            <td>
+                                <a href="{% url 'purchases:supplier_detail' p.supplier.pk %}">
+                                    {{ p.supplier.name }}
+                                </a>
+                            </td>
+                            <td><span class="badge badge-warning">{{ p.payment_mode }}</span></td>
+                            <td class="text-right"><strong>₹{{ p.paid_amount|floatformat:2 }}</strong></td>
+                        </tr>
+                        {% endfor %}
+
+                        <!-- 2. Direct Supplier Payments (Old Bills Cleared) -->
+                        {% for sp in supplier_payments_today %}
+                        <tr style="background: #fefce8;">
+                            <td>
+                                <strong>Supplier Payment</strong>
+                                <div style="font-size: 0.72rem; color: #64748b;">{{ sp.reference_number|default:"Direct Payment" }}</div>
+                            </td>
+                            <td>
+                                <a href="{% url 'purchases:supplier_detail' sp.supplier.pk %}">
+                                    <strong>{{ sp.supplier.name }}</strong>
+                                </a>
+                            </td>
+                            <td><span class="badge badge-secondary">{{ sp.payment_mode }}</span></td>
+                            <td class="text-right"><strong>₹{{ sp.amount|floatformat:2 }}</strong></td>
+                        </tr>
+                        {% endfor %}
+
+                        <!-- 3. Daily Shop Operating Expenses -->
+                        {% for exp in expenses_today %}
+                        <tr style="background: #fff7ed;">
+                            <td>
+                                <strong>{{ exp.category.name|default:"Shop Expense" }}</strong>
+                                <div style="font-size: 0.72rem; color: #64748b;">Operating Expense</div>
+                            </td>
+                            <td>{{ exp.description|default:"General expense" }}</td>
+                            <td><span class="badge badge-secondary">{{ exp.payment_mode }}</span></td>
+                            <td class="text-right"><strong>₹{{ exp.amount|floatformat:2 }}</strong></td>
+                        </tr>
+                        {% endfor %}
+
+                        {% if not purchases_today and not supplier_payments_today and not expenses_today %}
+                        <tr>
+                            <td colspan="4" class="text-center" style="padding: 2rem; color: #64748b;">
+                                No money spent on {{ target_date|date:"d M Y" }}.
+                            </td>
+                        </tr>
+                        {% endif %}
+                    </tbody>
+                    <tfoot>
+                        <tr style="background: #f8fafc; font-weight: 700;">
+                            <td colspan="3" class="text-right">Total Cash Out (Kharch):</td>
+                            <td class="text-right" style="color: #dc2626; font-size: 1.05rem;">
+                                ₹{{ total_money_out|floatformat:2 }}
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Final Closing Cash Box (Galla Tally Formula) -->
+<div class="card" style="background: #f8fafc; border: 2px dashed #cbd5e1;">
+    <div class="card-body" style="padding: 1.25rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+            <div>
+                <h3 style="margin: 0; font-size: 1.1rem; color: #1e293b;">
+                    💰 Daily Closing Cash Summary (Date: {{ target_date|date:"d F Y" }})
+                </h3>
+                <div style="font-size: 0.85rem; color: #64748b; margin-top: 0.25rem;">
+                    Formula: Total Money Received (₹{{ total_money_in|floatformat:2 }}) − Total Money Spent (₹{{ total_money_out|floatformat:2 }})
+                </div>
+            </div>
+            <div style="text-align: right;">
+                <div style="font-size: 0.8rem; color: #64748b; font-weight: 600; text-transform: uppercase;">
+                    Net Drawer Cash Flow
+                </div>
+                <div style="font-size: 1.8rem; font-weight: 800; color: {% if net_daily_cash >= 0 %}#059669{% else %}#dc2626{% endif %};">
+                    ₹{{ net_daily_cash|floatformat:2 }}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

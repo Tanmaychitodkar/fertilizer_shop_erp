@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+
+{% block title %}Sales Report - Fertilizer Shop ERP{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+    <div>
+        <h1 class="page-title">📑 Sales & Turnover Report</h1>
+        <div class="page-subtitle">Period sales revenue, payment breakup, and top-selling products</div>
+    </div>
+    <div class="no-print">
+        <button onclick="window.print()" class="btn btn-secondary">🖨️ Print Report</button>
+    </div>
+</div>
+
+<form method="get" class="filter-bar no-print">
+    <div>
+        <label class="form-label">From Date</label>
+        <input type="date" name="start_date" class="form-control" value="{{ start_date }}">
+    </div>
+    <div>
+        <label class="form-label">To Date</label>
+        <input type="date" name="end_date" class="form-control" value="{{ end_date }}">
+    </div>
+    <div>
+        <label class="form-label">Payment Mode</label>
+        <select name="mode" class="form-select">
+            <option value="">-- All Modes --</option>
+            <option value="CASH" {% if mode_filter == 'CASH' %}selected{% endif %}>Cash</option>
+            <option value="UPI" {% if mode_filter == 'UPI' %}selected{% endif %}>UPI / Bank</option>
+            <option value="CREDIT" {% if mode_filter == 'CREDIT' %}selected{% endif %}>Credit</option>
+            <option value="PARTIAL" {% if mode_filter == 'PARTIAL' %}selected{% endif %}>Partial</option>
+        </select>
+    </div>
+    <div>
+        <button type="submit" class="btn btn-primary">Filter</button>
+        <a href="{% url 'reports:sales_report' %}" class="btn btn-outline">Reset</a>
+    </div>
+</form>
+
+<div class="kpi-grid">
+    <div class="kpi-card">
+        <div class="kpi-title">Total Sales Turnover</div>
+        <div class="kpi-value">₹{{ total_revenue|floatformat:2 }}</div>
+        <div class="kpi-sub">{{ sales.count }} invoices</div>
+    </div>
+    <div class="kpi-card kpi-success">
+        <div class="kpi-title">Cash & Bank Collected</div>
+        <div class="kpi-value">₹{{ total_paid|floatformat:2 }}</div>
+        <div class="kpi-sub">Total collected on spot</div>
+    </div>
+    <div class="kpi-card {% if total_balance > 0 %}kpi-danger{% endif %}">
+        <div class="kpi-title">Credit Given (Udhar)</div>
+        <div class="kpi-value">₹{{ total_balance|floatformat:2 }}</div>
+        <div class="kpi-sub">Outstanding from this period</div>
+    </div>
+</div>
+
+<!-- Product-wise Sales Summary -->
+<div class="card" style="margin-bottom: 1.5rem;">
+    <div class="card-header">
+        <div class="card-title">Top Products Sold in Period</div>
+    </div>
+    <div class="card-body" style="padding: 0;">
+        <div class="table-responsive">
+            <table class="erp-table">
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Category</th>
+                        <th class="text-right">Quantity Sold</th>
+                        <th class="text-right">Sales Turnover (₹)</th>
+                        <th class="text-right">Purchase Cost (₹)</th>
+                        <th class="text-right">Gross Profit (₹)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in product_summary %}
+                    <tr>
+                        <td><strong>{{ item.product__name }}</strong></td>
+                        <td><span class="badge badge-secondary">{{ item.product__category }}</span></td>
+                        <td class="text-right"><strong>{{ item.total_qty }}</strong> {{ item.product__unit }}</td>
+                        <td class="text-right">₹{{ item.total_sales_val|floatformat:2 }}</td>
+                        <td class="text-right" style="color: #64748b;">₹{{ item.total_cost_val|floatformat:2 }}</td>
+                        <td class="text-right" style="color: #059669; font-weight: 700;">
+                            ₹{{ item.total_sales_val|add:item.total_cost_val|floatformat:2 }}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center" style="padding: 1.5rem; color: #64748b;">No products sold in this period.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Detailed Bills Table -->
+<div class="card">
+    <div class="card-header">
+        <div class="card-title">Bills In Period ({{ start_date }} to {{ end_date }})</div>
+    </div>
+    <div class="card-body" style="padding: 0;">
+        <div class="table-responsive">
+            <table class="erp-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Invoice #</th>
+                        <th>Customer</th>
+                        <th class="text-center">Mode</th>
+                        <th class="text-right">Total Bill</th>
+                        <th class="text-right">Paid</th>
+                        <th class="text-right">Udhar Balance</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in sales %}
+                    <tr>
+                        <td>{{ s.sale_date|date:"d M Y" }}</td>
+                        <td><a href="{% url 'sales:sale_invoice' s.pk %}">#{{ s.invoice_number }}</a></td>
+                        <td>{{ s.customer_name|default:"Walk-in" }}</td>
+                        <td class="text-center"><span class="badge badge-info">{{ s.payment_mode }}</span></td>
+                        <td class="text-right">₹{{ s.total_amount|floatformat:2 }}</td>
+                        <td class="text-right" style="color: #059669;">₹{{ s.paid_amount|floatformat:2 }}</td>
+                        <td class="text-right" style="color: #dc2626;">₹{{ s.balance_due|floatformat:2 }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="text-center" style="padding: 2rem; color: #64748b;">No sales records found for this period.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

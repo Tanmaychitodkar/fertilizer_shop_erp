@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+
+{% block title %}Stock Adjustment - Fertilizer Shop ERP{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+    <div>
+        <h1 class="page-title">⚖️ Stock Adjustments</h1>
+        <div class="page-subtitle">Record stock changes for damaged, expired goods, or physical audit reconciliation</div>
+    </div>
+    <a href="{% url 'inventory:product_list' %}" class="btn btn-outline">← Back to Products</a>
+</div>
+
+<div style="display: grid; grid-template-columns: 1fr 1.6fr; gap: 1.5rem;">
+    <!-- Adjustment Form -->
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title">New Stock Adjustment</div>
+        </div>
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                <div class="form-group">
+                    <label class="form-label">Select Product *</label>
+                    <select name="product_id" class="form-select" required>
+                        <option value="">-- Choose Product --</option>
+                        {% for product in products %}
+                        <option value="{{ product.id }}">{{ product.name }} (Current: {{ product.stock_quantity }} {{ product.unit }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Adjustment Type *</label>
+                    <select name="adjustment_type" class="form-select" required>
+                        <option value="SUB">Reduce Stock (Damaged / Expired / Lost / Torn Bag)</option>
+                        <option value="ADD">Add Stock (Found / Audit Surplus / Gift Sample)</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Quantity to Adjust *</label>
+                    <input type="number" step="0.01" name="quantity" class="form-control" placeholder="e.g. 2.00" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Reason / Notes</label>
+                    <textarea name="reason" class="form-control" rows="3" placeholder="Explain reason for manual adjustment (e.g. Bag torn during rain, counted extra during monthly audit)"></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary" style="width: 100%; padding: 0.6rem;">Apply Stock Adjustment</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Recent Adjustments Log -->
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title">Recent Stock Adjustments Log</div>
+        </div>
+        <div class="card-body" style="padding: 0;">
+            <div class="table-responsive">
+                <table class="erp-table">
+                    <thead>
+                        <tr>
+                            <th>Date & Time</th>
+                            <th>Product</th>
+                            <th>Type</th>
+                            <th class="text-right">Quantity</th>
+                            <th>Reason</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for adj in recent_adjustments %}
+                        <tr>
+                            <td style="font-size: 0.8rem; color: #64748b;">{{ adj.created_at|date:"d M Y, h:i A" }}</td>
+                            <td><strong>{{ adj.product.name }}</strong></td>
+                            <td>
+                                {% if adj.adjustment_type == 'ADD' %}
+                                <span class="badge badge-success">+ Added</span>
+                                {% else %}
+                                <span class="badge badge-danger">- Reduced</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-right"><strong>{{ adj.quantity }}</strong> {{ adj.product.unit }}</td>
+                            <td style="font-size: 0.82rem; color: #475569;">{{ adj.reason|default:"-" }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5" class="text-center" style="padding: 2rem; color: #64748b;">
+                                No stock adjustments recorded yet.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

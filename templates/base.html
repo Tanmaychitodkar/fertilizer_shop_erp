@@ -1,0 +1,120 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Fertilizer Shop ERP{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+<div class="app-container">
+    <!-- Sidebar -->
+    <aside class="sidebar no-print">
+        <div class="sidebar-brand">
+            <span>🌱</span> Fertilizer ERP
+        </div>
+        <ul class="sidebar-nav">
+            <li class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+                <a href="{% url 'dashboard' %}">📊 Dashboard</a>
+            </li>
+
+            <div class="nav-section-title">Sales & Billing</div>
+            <li class="{% if request.resolver_match.url_name == 'pos' %}active{% endif %}">
+                <a href="{% url 'sales:pos' %}">⚡ POS Fast Billing</a>
+            </li>
+            <li class="{% if request.resolver_match.url_name == 'sale_list' %}active{% endif %}">
+                <a href="{% url 'sales:sale_list' %}">🧾 Sales Invoices</a>
+            </li>
+            <li class="{% if request.resolver_match.url_name == 'customer_list' %}active{% endif %}">
+                <a href="{% url 'sales:customer_list' %}">👥 Customers & Udhar</a>
+            </li>
+
+            <div class="nav-section-title">Purchases & Stock</div>
+            <li class="{% if request.resolver_match.url_name == 'purchase_create' %}active{% endif %}">
+                <a href="{% url 'purchases:purchase_create' %}">📥 New Purchase Bill</a>
+            </li>
+            <li class="{% if request.resolver_match.url_name == 'purchase_list' %}active{% endif %}">
+                <a href="{% url 'purchases:purchase_list' %}">📦 Purchases History</a>
+            </li>
+            <li class="{% if request.resolver_match.url_name == 'supplier_list' %}active{% endif %}">
+                <a href="{% url 'purchases:supplier_list' %}">🏭 Suppliers & Payables</a>
+            </li>
+            <li class="{% if request.resolver_match.url_name == 'product_list' %}active{% endif %}">
+                <a href="{% url 'inventory:product_list' %}">🌾 Products & Stock</a>
+            </li>
+            <li class="{% if request.resolver_match.url_name == 'stock_adjustment' %}active{% endif %}">
+                <a href="{% url 'inventory:stock_adjustment' %}">⚖️ Stock Adjustments</a>
+            </li>
+
+            <div class="nav-section-title">Expenses & Finance</div>
+            <li class="{% if request.resolver_match.url_name == 'daily_cash_book' %}active{% endif %}">
+                <a href="{% url 'daily_cash_book' %}">📖 Daily Cash Book (Rojmel)</a>
+            </li>
+            <li class="{% if request.resolver_match.url_name == 'expense_list' %}active{% endif %}">
+                <a href="{% url 'expenses:expense_list' %}">💸 Shop Expenses</a>
+            </li>
+
+            <div class="nav-section-title">Reports & System</div>
+            <li class="{% if request.resolver_match.url_name == 'profit_loss' %}active{% endif %}">
+                <a href="{% url 'reports:profit_loss' %}">📈 Profit & Loss Report</a>
+            </li>
+            <li class="{% if request.resolver_match.url_name == 'sales_report' %}active{% endif %}">
+                <a href="{% url 'reports:sales_report' %}">📑 Sales & Tax Report</a>
+            </li>
+            <li class="{% if request.resolver_match.url_name == 'stock_report' %}active{% endif %}">
+                <a href="{% url 'reports:stock_report' %}">📋 Stock Valuation</a>
+            </li>
+            <li class="{% if request.resolver_match.url_name == 'backup_center' %}active{% endif %}">
+                <a href="{% url 'backup_center' %}">💾 Backup & Restore</a>
+            </li>
+        </ul>
+        <div class="sidebar-footer">
+            <div>User: <strong>{{ request.user.username|default:"Operator" }}</strong></div>
+            <div style="font-size: 0.72rem; margin-top: 4px; opacity: 0.8;">Local Offline Mode (SQLite)</div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <!-- Top Navbar -->
+        <header class="top-navbar no-print">
+            <div style="display: flex; align-items: center; gap: 1rem;">
+                <span style="font-weight: 600; color: #475569;">Local Fertilizer Shop ERP</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 0.75rem;">
+                <a href="{% url 'sales:pos' %}" class="btn btn-primary btn-sm">+ New Sale (POS)</a>
+                <a href="{% url 'purchases:purchase_create' %}" class="btn btn-secondary btn-sm">+ Inward Stock</a>
+                <a href="/admin/" target="_blank" class="btn btn-outline btn-sm">Django Admin</a>
+                {% if request.user.is_authenticated %}
+                <form action="{% url 'logout' %}" method="post" style="display: inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline btn-sm">Logout</button>
+                </form>
+                {% else %}
+                <a href="{% url 'login' %}" class="btn btn-outline btn-sm">Login</a>
+                {% endif %}
+            </div>
+        </header>
+
+        <!-- Page Body -->
+        <div class="page-body">
+            {% if messages %}
+            <div class="no-print">
+                {% for message in messages %}
+                <div class="alert alert-{{ message.tags|default:'info' }}">
+                    <span>{{ message }}</span>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+</div>
+
+{% block extra_js %}{% endblock %}
+</body>
+</html>

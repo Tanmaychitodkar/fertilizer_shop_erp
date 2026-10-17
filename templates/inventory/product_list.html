@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+
+{% block title %}Products & Stock - Fertilizer Shop ERP{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+    <div>
+        <h1 class="page-title">🌾 Product Inventory</h1>
+        <div class="page-subtitle">Manage products, prices, stock levels, and minimum alerts</div>
+    </div>
+    <div style="display: flex; gap: 0.5rem;">
+        <a href="{% url 'inventory:stock_adjustment' %}" class="btn btn-secondary">⚖️ Adjust Stock</a>
+        <a href="{% url 'inventory:product_create' %}" class="btn btn-primary">+ Add New Product</a>
+    </div>
+</div>
+
+<!-- KPI Cards -->
+<div class="kpi-grid">
+    <div class="kpi-card">
+        <div class="kpi-title">Total Products</div>
+        <div class="kpi-value">{{ total_products }}</div>
+        <div class="kpi-sub">In catalogue</div>
+    </div>
+    <div class="kpi-card {% if low_stock_count > 0 %}kpi-danger{% endif %}">
+        <div class="kpi-title">Low Stock Alerts</div>
+        <div class="kpi-value">{{ low_stock_count }}</div>
+        <div class="kpi-sub">Items at or below threshold</div>
+    </div>
+    <div class="kpi-card kpi-success">
+        <div class="kpi-title">Total Stock Valuation</div>
+        <div class="kpi-value">₹{{ total_valuation|floatformat:2 }}</div>
+        <div class="kpi-sub">Based on purchase cost</div>
+    </div>
+</div>
+
+<!-- Filter Bar -->
+<form method="get" class="filter-bar">
+    <div style="flex: 2;">
+        <label class="form-label">Search Product Name</label>
+        <input type="text" name="q" value="{{ search_query }}" class="form-control" placeholder="e.g. Urea, DAP, NPK 19-19-19...">
+    </div>
+    <div style="flex: 1;">
+        <label class="form-label">Category</label>
+        <select name="category" class="form-select">
+            <option value="">-- All Categories --</option>
+            {% for cat in categories %}
+            <option value="{{ cat }}" {% if category_filter == cat %}selected{% endif %}>{{ cat }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div style="display: flex; align-items: center; gap: 0.5rem; padding-bottom: 0.4rem;">
+        <input type="checkbox" name="low_stock" value="1" id="id_low_stock" {% if low_stock_only %}checked{% endif %}>
+        <label for="id_low_stock" style="font-size: 0.85rem; font-weight: 600; cursor: pointer;">Low Stock Only</label>
+    </div>
+    <div>
+        <button type="submit" class="btn btn-primary">Filter</button>
+        {% if search_query or category_filter or low_stock_only %}
+        <a href="{% url 'inventory:product_list' %}" class="btn btn-outline">Clear</a>
+        {% endif %}
+    </div>
+</form>
+
+<!-- Products Table -->
+<div class="card">
+    <div class="card-body" style="padding: 0;">
+        <div class="table-responsive">
+            <table class="erp-table">
+                <thead>
+                    <tr>
+                        <th>Product Name</th>
+                        <th>Category</th>
+                        <th>Unit</th>
+                        <th class="text-right">Purchase Price</th>
+                        <th class="text-right">Selling Price</th>
+                        <th class="text-right">Current Stock</th>
+                        <th class="text-right">Stock Value</th>
+                        <th class="text-center">Status</th>
+                        <th class="text-center">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for product in products %}
+                    <tr>
+                        <td><strong>{{ product.name }}</strong></td>
+                        <td><span class="badge badge-info">{{ product.category }}</span></td>
+                        <td>{{ product.unit }}</td>
+                        <td class="text-right">₹{{ product.purchase_price }}</td>
+                        <td class="text-right"><strong>₹{{ product.selling_price }}</strong></td>
+                        <td class="text-right">
+                            <strong style="font-size: 1.05rem;">{{ product.stock_quantity }}</strong> {{ product.unit }}
+                        </td>
+                        <td class="text-right">₹{{ product.stock_quantity|floatformat:2 }}</td>
+                        <td class="text-center">
+                            {% if product.is_low_stock %}
+                            <span class="badge badge-danger">⚠️ Low Stock (≤{{ product.low_stock_limit }})</span>
+                            {% else %}
+                            <span class="badge badge-success">In Stock</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center">
+                            <a href="{% url 'inventory:product_edit' product.pk %}" class="btn btn-outline btn-sm">Edit</a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="9" class="text-center" style="padding: 2.5rem; color: #64748b;">
+                            No products found. <a href="{% url 'inventory:product_create' %}">Add your first product now</a>.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

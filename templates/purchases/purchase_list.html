@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block title %}Purchases History - Fertilizer Shop ERP{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+    <div>
+        <h1 class="page-title">📦 Purchase Bills (Stock Inward)</h1>
+        <div class="page-subtitle">Track all fertilizer and chemical shipments, invoice costs, and inward records</div>
+    </div>
+    <div style="display: flex; gap: 0.5rem;">
+        <a href="{% url 'purchases:supplier_list' %}" class="btn btn-secondary">🏭 Suppliers</a>
+        <a href="{% url 'purchases:purchase_create' %}" class="btn btn-primary">+ Inward New Purchase</a>
+    </div>
+</div>
+
+<div class="kpi-grid">
+    <div class="kpi-card">
+        <div class="kpi-title">Total Purchases</div>
+        <div class="kpi-value">₹{{ total_purchases_amount|floatformat:2 }}</div>
+        <div class="kpi-sub">Total billed inward stock</div>
+    </div>
+    <div class="kpi-card kpi-success">
+        <div class="kpi-title">Total Paid on Purchases</div>
+        <div class="kpi-value">₹{{ total_paid_amount|floatformat:2 }}</div>
+        <div class="kpi-sub">Cash / Bank paid directly on bills</div>
+    </div>
+    <div class="kpi-card {% if total_balance_due > 0 %}kpi-danger{% endif %}">
+        <div class="kpi-title">Unpaid Bill Balance</div>
+        <div class="kpi-value">₹{{ total_balance_due|floatformat:2 }}</div>
+        <div class="kpi-sub">Pending payments to suppliers</div>
+    </div>
+</div>
+
+<form method="get" class="filter-bar">
+    <div style="flex: 2;">
+        <label class="form-label">Search Invoice Number or Supplier</label>
+        <input type="text" name="q" value="{{ search_query }}" class="form-control" placeholder="Search bill # or supplier name...">
+    </div>
+    <div>
+        <button type="submit" class="btn btn-primary">Filter</button>
+        {% if search_query %}
+        <a href="{% url 'purchases:purchase_list' %}" class="btn btn-outline">Clear</a>
+        {% endif %}
+    </div>
+</form>
+
+<div class="card">
+    <div class="card-body" style="padding: 0;">
+        <div class="table-responsive">
+            <table class="erp-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Invoice #</th>
+                        <th>Supplier</th>
+                        <th class="text-center">Items</th>
+                        <th class="text-right">Total Bill Amount</th>
+                        <th class="text-right">Paid Amount</th>
+                        <th class="text-right">Balance Due</th>
+                        <th class="text-center">Mode</th>
+                        <th class="text-center">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in purchases %}
+                    <tr>
+                        <td style="white-space: nowrap;">{{ p.purchase_date|date:"d M Y" }}</td>
+                        <td>
+                            <a href="{% url 'purchases:purchase_detail' p.pk %}">
+                                <strong>#{{ p.invoice_number }}</strong>
+                            </a>
+                        </td>
+                        <td>
+                            <a href="{% url 'purchases:supplier_detail' p.supplier.pk %}">
+                                {{ p.supplier.name }}
+                            </a>
+                        </td>
+                        <td class="text-center">
+                            <span class="badge badge-secondary">{{ p.items.count }} items</span>
+                        </td>
+                        <td class="text-right"><strong>₹{{ p.total_amount|floatformat:2 }}</strong></td>
+                        <td class="text-right" style="color: #059669;">₹{{ p.paid_amount|floatformat:2 }}</td>
+                        <td class="text-right">
+                            {% if p.balance_due > 0 %}
+                            <strong style="color: #dc2626;">₹{{ p.balance_due|floatformat:2 }}</strong>
+                            {% else %}
+                            <span style="color: #64748b;">₹0.00</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center"><span class="badge badge-info">{{ p.payment_mode }}</span></td>
+                        <td class="text-center">
+                            <a href="{% url 'purchases:purchase_detail' p.pk %}" class="btn btn-outline btn-sm">View Bill</a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="9" class="text-center" style="padding: 2.5rem; color: #64748b;">
+                            No purchase bills recorded yet. <a href="{% url 'purchases:purchase_create' %}">Record your first inward purchase bill</a>.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

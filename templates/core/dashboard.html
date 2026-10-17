@@ -1,0 +1,481 @@
+
+{% extends "base.html" %}
+
+{% block title %}Shop Dashboard - Fertilizer Shop ERP{% endblock %}
+
+{% block content %}
+
+<style>
+    /* Dashboard header */
+    .dashboard-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1.25rem;
+        flex-wrap: wrap;
+        margin-bottom: 1.5rem;
+        min-width: 0;
+    }
+
+    .dashboard-heading {
+        flex: 1 1 280px;
+        min-width: 0;
+    }
+
+    .dashboard-heading .page-title {
+        margin-bottom: 0.4rem;
+    }
+
+    .dashboard-actions {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        max-width: 100%;
+    }
+
+    /* Financial and inventory KPI cards */
+    .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 1.25rem;
+        width: 100%;
+        min-width: 0;
+        margin-bottom: 1.5rem;
+        box-sizing: border-box;
+    }
+
+    .kpi-card {
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
+        overflow-wrap: anywhere;
+    }
+
+    .kpi-value {
+        overflow-wrap: anywhere;
+    }
+
+    /* Recent sales and purchase panels */
+    .dashboard-recent-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+        gap: 1.5rem;
+        width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+    }
+
+    .dashboard-recent-grid > .card {
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
+        overflow: hidden;
+    }
+
+    .dashboard-recent-grid .card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        min-width: 0;
+    }
+
+    .dashboard-recent-grid .card-title {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .dashboard-recent-grid .table-responsive {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .dashboard-recent-grid .erp-table {
+        width: 100%;
+        min-width: 580px;
+        border-collapse: collapse;
+    }
+
+    .dashboard-recent-grid .erp-table th,
+    .dashboard-recent-grid .erp-table td {
+        white-space: normal;
+        overflow-wrap: anywhere;
+        vertical-align: middle;
+    }
+
+    .dashboard-recent-grid .erp-table th.text-right,
+    .dashboard-recent-grid .erp-table td.text-right,
+    .dashboard-recent-grid .erp-table th.text-center,
+    .dashboard-recent-grid .erp-table td.text-center {
+        white-space: nowrap;
+    }
+
+    /* General width safety */
+    .dashboard-header,
+    .dashboard-header *,
+    .kpi-grid *,
+    .dashboard-recent-grid * {
+        box-sizing: border-box;
+    }
+
+    /* Medium screens */
+    @media (max-width: 1200px) {
+        .kpi-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .dashboard-header {
+            align-items: flex-start;
+        }
+
+        .dashboard-actions {
+            justify-content: flex-start;
+        }
+    }
+
+    /* Tablets and narrow dashboard containers */
+    @media (max-width: 900px) {
+        .dashboard-recent-grid {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+
+    /* Mobile screens */
+    @media (max-width: 600px) {
+        .kpi-grid {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 1rem;
+        }
+
+        .dashboard-header {
+            gap: 1rem;
+        }
+
+        .dashboard-actions {
+            justify-content: flex-start;
+            width: 100%;
+        }
+
+        .dashboard-actions .btn {
+            max-width: 100%;
+            white-space: normal;
+        }
+
+        .dashboard-recent-grid {
+            gap: 1rem;
+        }
+
+        .dashboard-recent-grid .card-header {
+            align-items: flex-start;
+        }
+    }
+</style>
+
+<!-- Dashboard Header and Quick Actions -->
+<div class="dashboard-header">
+    <div class="dashboard-heading">
+        <h1 class="page-title">🌾 Shop Operations Dashboard</h1>
+        <div class="page-subtitle">
+            Real-time business performance, stock alerts, and financial position
+        </div>
+    </div>
+
+    <div class="dashboard-actions">
+        <a href="{% url 'sales:pos' %}" class="btn btn-primary">
+            ⚡ + Fast POS Billing
+        </a>
+        <a href="{% url 'purchases:purchase_create' %}" class="btn btn-secondary">
+            📥 + Inward Stock
+        </a>
+        <a href="{% url 'expenses:expense_create' %}" class="btn btn-outline">
+            💸 + Add Expense
+        </a>
+        <a href="{% url 'daily_cash_book' %}" class="btn btn-warning"
+           style="font-weight: 700;">
+            📖 Daily Cash Book
+        </a>
+        <a href="{% url 'backup_center' %}" class="btn btn-outline">
+            💾 Backup
+        </a>
+    </div>
+</div>
+
+<!-- Daily Cash Flow KPIs -->
+<div class="kpi-grid">
+
+    <div class="kpi-card">
+        <div class="kpi-title">Today's Sales Revenue</div>
+        <div class="kpi-value">₹{{ today_revenue|floatformat:2 }}</div>
+        <div class="kpi-sub">{{ today_sales_count }} bills created today</div>
+    </div>
+
+    <div class="kpi-card kpi-success">
+        <div class="kpi-title">Today's Total Cash In (Jama)</div>
+        <div class="kpi-value">₹{{ today_total_cash_in|floatformat:2 }}</div>
+        <div class="kpi-sub">Sales cash + udhar collected</div>
+    </div>
+
+    <div class="kpi-card kpi-warning">
+        <div class="kpi-title">Today's Money Spent (Kharch)</div>
+        <div class="kpi-value">₹{{ today_total_cash_out|floatformat:2 }}</div>
+        <div class="kpi-sub">Purchases paid + expenses</div>
+    </div>
+
+    <div class="kpi-card {% if today_net_cash >= 0 %}kpi-info{% else %}kpi-danger{% endif %}">
+        <div class="kpi-title">Today's Net Cash in Drawer</div>
+        <div class="kpi-value">₹{{ today_net_cash|floatformat:2 }}</div>
+        <div class="kpi-sub">
+            <a href="{% url 'daily_cash_book' %}" style="font-weight: 600;">
+                View Today's Rojmel →
+            </a>
+        </div>
+    </div>
+
+</div>
+
+<!-- Monthly Performance KPIs -->
+<div class="kpi-grid">
+
+    <div class="kpi-card">
+        <div class="kpi-title">Month Sales Revenue</div>
+        <div class="kpi-value">₹{{ month_revenue|floatformat:2 }}</div>
+        <div class="kpi-sub">
+            Gross margin: ₹{{ month_gross_profit|floatformat:2 }}
+        </div>
+    </div>
+
+    <div class="kpi-card {% if month_net_profit >= 0 %}kpi-success{% else %}kpi-danger{% endif %}">
+        <div class="kpi-title">Net Profit (This Month)</div>
+        <div class="kpi-value">₹{{ month_net_profit|floatformat:2 }}</div>
+        <div class="kpi-sub">Gross profit minus expenses</div>
+    </div>
+
+</div>
+
+<!-- Receivables, Payables and Inventory KPIs -->
+<div class="kpi-grid">
+
+    <div class="kpi-card {% if customer_dues > 0 %}kpi-danger{% endif %}">
+        <div class="kpi-title">Customer Credit Due (Udhar)</div>
+        <div class="kpi-value">₹{{ customer_dues|floatformat:2 }}</div>
+        <div class="kpi-sub">
+            <a href="{% url 'sales:customer_list' %}" style="font-weight: 600;">
+                View Udhar Ledgers →
+            </a>
+        </div>
+    </div>
+
+    <div class="kpi-card {% if supplier_payables > 0 %}kpi-warning{% endif %}">
+        <div class="kpi-title">Supplier Payables Owed</div>
+        <div class="kpi-value">₹{{ supplier_payables|floatformat:2 }}</div>
+        <div class="kpi-sub">
+            <a href="{% url 'purchases:supplier_list' %}" style="font-weight: 600;">
+                View Supplier Ledgers →
+            </a>
+        </div>
+    </div>
+
+    <div class="kpi-card">
+        <div class="kpi-title">Total Stock Valuation</div>
+        <div class="kpi-value">₹{{ total_inventory_valuation|floatformat:2 }}</div>
+        <div class="kpi-sub">
+            <a href="{% url 'reports:stock_report' %}" style="font-weight: 600;">
+                Full Inventory Value →
+            </a>
+        </div>
+    </div>
+
+    <div class="kpi-card {% if total_low_stock_count > 0 %}kpi-danger{% endif %}">
+        <div class="kpi-title">Low Stock Alert Items</div>
+        <div class="kpi-value">{{ total_low_stock_count }}</div>
+        <div class="kpi-sub">At or below reorder threshold</div>
+    </div>
+
+</div>
+
+<!-- Low Stock Warnings and Reorder Table -->
+{% if low_stock_products %}
+<div class="card" style="border-left: 4px solid #ef4444; margin-bottom: 1.5rem;">
+
+    <div class="card-header" style="background: #fef2f2;">
+        <div class="card-title" style="color: #991b1b;">
+            ⚠️ Low Stock Inventory Alert (Needs Reorder)
+        </div>
+        <a href="{% url 'purchases:purchase_create' %}" class="btn btn-danger btn-sm">
+            + Inward Purchase
+        </a>
+    </div>
+
+    <div class="card-body" style="padding: 0;">
+        <div class="table-responsive">
+            <table class="erp-table">
+                <thead>
+                    <tr>
+                        <th>Product Name</th>
+                        <th>Category</th>
+                        <th class="text-right">Current Stock</th>
+                        <th class="text-right">Min Limit</th>
+                        <th class="text-right">Purchase Price</th>
+                        <th class="text-center">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in low_stock_products %}
+                    <tr>
+                        <td><strong>{{ p.name }}</strong></td>
+                        <td>
+                            <span class="badge badge-secondary">{{ p.category }}</span>
+                        </td>
+                        <td class="text-right">
+                            <strong style="color: #dc2626; font-size: 1.05rem;">
+                                {{ p.stock_quantity }}
+                            </strong>
+                            {{ p.unit }}
+                        </td>
+                        <td class="text-right">
+                            {{ p.low_stock_limit }} {{ p.unit }}
+                        </td>
+                        <td class="text-right">₹{{ p.purchase_price }}</td>
+                        <td class="text-center">
+                            <a href="{% url 'purchases:purchase_create' %}"
+                               class="btn btn-primary btn-sm">
+                                Order Stock
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Recent Sales and Recent Purchases -->
+<div class="dashboard-recent-grid">
+
+    <!-- Recent Sales -->
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title">Recent Sales Invoices</div>
+            <a href="{% url 'sales:sale_list' %}"
+               style="font-size: 0.8rem; font-weight: 600;">
+                View All →
+            </a>
+        </div>
+
+        <div class="card-body" style="padding: 0;">
+            <div class="table-responsive">
+                <table class="erp-table">
+                    <thead>
+                        <tr>
+                            <th>Invoice #</th>
+                            <th>Customer</th>
+                            <th class="text-right">Amount</th>
+                            <th class="text-center">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in recent_sales %}
+                        <tr>
+                            <td>
+                                <a href="{% url 'sales:sale_invoice' s.pk %}">
+                                    <strong>#{{ s.invoice_number }}</strong>
+                                </a>
+                                <div style="font-size: 0.72rem; color: #64748b;">
+                                    {{ s.sale_date|date:"d M" }}
+                                </div>
+                            </td>
+                            <td>{{ s.customer_name|default:"Walk-in" }}</td>
+                            <td class="text-right">
+                                <strong>₹{{ s.total_amount|floatformat:2 }}</strong>
+                            </td>
+                            <td class="text-center">
+                                {% if s.payment_status == 'PAID' %}
+                                    <span class="badge badge-success">Paid</span>
+                                {% elif s.payment_status == 'PARTIAL' %}
+                                    <span class="badge badge-warning">Partial</span>
+                                {% else %}
+                                    <span class="badge badge-danger">Credit</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4" class="text-center"
+                                style="padding: 1.5rem; color: #64748b;">
+                                No sales yet.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Purchases -->
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title">Recent Inward Purchases</div>
+            <a href="{% url 'purchases:purchase_list' %}"
+               style="font-size: 0.8rem; font-weight: 600;">
+                View All →
+            </a>
+        </div>
+
+        <div class="card-body" style="padding: 0;">
+            <div class="table-responsive">
+                <table class="erp-table">
+                    <thead>
+                        <tr>
+                            <th>Bill #</th>
+                            <th>Supplier</th>
+                            <th class="text-right">Total Bill</th>
+                            <th class="text-center">Mode</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in recent_purchases %}
+                        <tr>
+                            <td>
+                                <a href="{% url 'purchases:purchase_detail' p.pk %}">
+                                    <strong>#{{ p.invoice_number }}</strong>
+                                </a>
+                                <div style="font-size: 0.72rem; color: #64748b;">
+                                    {{ p.purchase_date|date:"d M" }}
+                                </div>
+                            </td>
+                            <td>{{ p.supplier.name }}</td>
+                            <td class="text-right">
+                                <strong>₹{{ p.total_amount|floatformat:2 }}</strong>
+                            </td>
+                            <td class="text-center">
+                                <span class="badge badge-info">{{ p.payment_mode }}</span>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4" class="text-center"
+                                style="padding: 1.5rem; color: #64748b;">
+                                No purchases yet.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}Stock Valuation Report - Fertilizer Shop ERP{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+    <div>
+        <h1 class="page-title">📋 Inventory Valuation Report</h1>
+        <div class="page-subtitle">Real-time stock valuation based on cost price and expected retail turnover</div>
+    </div>
+    <div class="no-print">
+        <button onclick="window.print()" class="btn btn-secondary">🖨️ Print Valuation</button>
+    </div>
+</div>
+
+<div class="kpi-grid">
+    <div class="kpi-card kpi-success">
+        <div class="kpi-title">Total Cost Value (Capital Tied Up)</div>
+        <div class="kpi-value">₹{{ total_stock_value|floatformat:2 }}</div>
+        <div class="kpi-sub">Calculated at current purchase price</div>
+    </div>
+    <div class="kpi-card kpi-info">
+        <div class="kpi-title">Total Retail Selling Value</div>
+        <div class="kpi-value">₹{{ total_retail_value|floatformat:2 }}</div>
+        <div class="kpi-sub">If all inventory is sold at retail price</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-title">Potential Inventory Margin</div>
+        <div class="kpi-value">₹{{ potential_profit|floatformat:2 }}</div>
+        <div class="kpi-sub">Retail value minus purchase cost</div>
+    </div>
+</div>
+
+<form method="get" class="filter-bar no-print">
+    <div style="flex: 1;">
+        <label class="form-label">Category</label>
+        <select name="category" class="form-select">
+            <option value="">-- All Categories --</option>
+            {% for cat in categories %}
+            <option value="{{ cat }}" {% if category_filter == cat %}selected{% endif %}>{{ cat }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div>
+        <button type="submit" class="btn btn-primary">Filter</button>
+        {% if category_filter %}
+        <a href="{% url 'reports:stock_report' %}" class="btn btn-outline">Clear</a>
+        {% endif %}
+    </div>
+</form>
+
+<div class="card">
+    <div class="card-body" style="padding: 0;">
+        <div class="table-responsive">
+            <table class="erp-table">
+                <thead>
+                    <tr>
+                        <th>Product Name</th>
+                        <th>Category</th>
+                        <th class="text-right">Stock Quantity</th>
+                        <th class="text-right">Cost Price (₹)</th>
+                        <th class="text-right">Selling Price (₹)</th>
+                        <th class="text-right">Total Cost Value</th>
+                        <th class="text-right">Retail Value</th>
+                        <th class="text-center">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in products_data %}
+                    <tr>
+                        <td><strong>{{ item.product.name }}</strong></td>
+                        <td><span class="badge badge-secondary">{{ item.product.category }}</span></td>
+                        <td class="text-right">
+                            <strong style="font-size: 1.05rem;">{{ item.product.stock_quantity }}</strong> {{ item.product.unit }}
+                        </td>
+                        <td class="text-right">₹{{ item.product.purchase_price }}</td>
+                        <td class="text-right">₹{{ item.product.selling_price }}</td>
+                        <td class="text-right" style="color: #059669; font-weight: 600;">₹{{ item.cost_val|floatformat:2 }}</td>
+                        <td class="text-right">₹{{ item.retail_val|floatformat:2 }}</td>
+                        <td class="text-center">
+                            {% if item.product.stock_quantity <= 0 %}
+                            <span class="badge badge-danger">Out of Stock</span>
+                            {% elif item.product.is_low_stock %}
+                            <span class="badge badge-warning">Low Stock (≤{{ item.product.low_stock_limit }})</span>
+                            {% else %}
+                            <span class="badge badge-success">Sufficient</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="8" class="text-center" style="padding: 2.5rem; color: #64748b;">No products in inventory.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

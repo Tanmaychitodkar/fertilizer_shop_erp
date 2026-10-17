@@ -1,0 +1,380 @@
+{% extends "base.html" %}
+
+{% block title %}POS Fast Billing - Fertilizer Shop ERP{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 1.25rem;">
+    <h1 class="page-title">⚡ Point of Sale (POS Fast Billing)</h1>
+    <div class="page-subtitle">Instant billing with live stock checking, customer credit verification, and invoice printing</div>
+</div>
+
+<form method="post" id="posForm">
+    {% csrf_token %}
+    <div class="pos-container">
+        <!-- Left Side: Product Selector & Items Table -->
+        <div>
+            <!-- Product Quick Search & Add Bar -->
+            <div class="card" style="margin-bottom: 1rem;">
+                <div class="card-body" style="padding: 1rem;">
+                    <div style="display: flex; gap: 0.75rem; align-items: flex-end;">
+                        <div style="flex: 2;">
+                            <label class="form-label">Search / Select Product</label>
+                            <select id="quickProductSelect" class="form-select" onchange="onQuickSelectChange()">
+                                <option value="">-- Choose Product to Add --</option>
+                                {% for prod in products %}
+                                <option value="{{ prod.id }}" 
+                                        data-name="{{ prod.name }}"
+                                        data-price="{{ prod.selling_price }}" 
+                                        data-stock="{{ prod.stock_quantity }}" 
+                                        data-unit="{{ prod.unit }}">
+                                    {{ prod.name }} [Stock: {{ prod.stock_quantity }} {{ prod.unit }}] - ₹{{ prod.selling_price }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div style="flex: 1;">
+                            <label class="form-label">Available Stock</label>
+                            <input type="text" id="quickStockDisplay" class="form-control" readonly style="background: #f8fafc; font-weight: 600;" value="-">
+                        </div>
+                        <div style="flex: 1;">
+                            <label class="form-label">Qty to Add</label>
+                            <input type="number" step="0.01" id="quickQtyInput" class="form-control" value="1" min="0.01">
+                        </div>
+                        <div>
+                            <button type="button" class="btn btn-primary" onclick="addSelectedProductToCart()">+ Add Item</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Items Table in Cart -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">Billing Items</div>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="addBlankRow()">+ Add Blank Row</button>
+                </div>
+                <div class="card-body" style="padding: 0;">
+                    <div class="table-responsive">
+                        <table class="erp-table" id="posTable">
+                            <thead>
+                                <tr>
+                                    <th style="width: 42%;">Product</th>
+                                    <th style="width: 18%;">Qty</th>
+                                    <th style="width: 18%;">Rate (₹)</th>
+                                    <th class="text-right" style="width: 16%;">Amount</th>
+                                    <th style="width: 6%;"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="posTableBody">
+                                <!-- Dynamic rows inserted here -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <div id="emptyCartNotice" style="padding: 2.5rem; text-align: center; color: #64748b;">
+                        🛒 Cart is empty. Select a product above or click "+ Add Blank Row" to start billing.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Side: Customer & Settlement -->
+        <div>
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">Customer & Payment</div>
+                </div>
+                <div class="card-body">
+                    <!-- Customer Selection -->
+                    <div class="form-group">
+                        <label class="form-label">Select Registered Customer</label>
+                        <select name="customer_id" id="customerSelect" class="form-select" onchange="onCustomerSelectChange()">
+                            <option value="">-- Walk-in / Cash Customer --</option>
+                            {% for c in customers %}
+                            <option value="{{ c.id }}" data-phone="{{ c.phone }}" data-balance="{{ c.current_balance }}">
+                                {{ c.name }} (Udhar Due: ₹{{ c.current_balance|floatformat:2 }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <small><a href="{% url 'sales:customer_create' %}" target="_blank">+ Register New Customer</a></small>
+                    </div>
+
+                    <div class="form-group" id="manualCustomerNameDiv">
+                        <label class="form-label">Walk-in Customer Name</label>
+                        <input type="text" name="customer_name" id="customerNameInput" class="form-control" placeholder="Optional for cash, required for credit">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Customer Mobile</label>
+                        <input type="text" name="customer_phone" id="customerPhoneInput" class="form-control" placeholder="e.g. 9876543210">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Invoice Date</label>
+                        <input type="date" name="sale_date" class="form-control" value="{{ today }}" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Payment Mode *</label>
+                        <select name="payment_mode" id="paymentMode" class="form-select" onchange="onPaymentModeChange()">
+                            <option value="CASH">Cash (Full Payment)</option>
+                            <option value="UPI">UPI / QR Code / Bank</option>
+                            <option value="CREDIT">Credit (Udhar / Pay Later)</option>
+                            <option value="PARTIAL">Partial Cash + Partial Credit</option>
+                        </select>
+                    </div>
+
+                    <!-- Financial Summary Box -->
+                    <div class="pos-summary">
+                        <div class="pos-summary-row">
+                            <span>Subtotal:</span>
+                            <span id="subtotalDisplay">₹0.00</span>
+                        </div>
+                        <div class="pos-summary-row" style="align-items: center;">
+                            <span>Discount (₹):</span>
+                            <input type="number" step="0.01" name="discount" id="discountInput" class="form-control" value="0.00" style="width: 100px; text-align: right; padding: 0.2rem 0.4rem;" oninput="updatePOSCalculations()">
+                        </div>
+                        <div class="pos-summary-row pos-summary-total">
+                            <span>Net Payable:</span>
+                            <span id="netTotalDisplay">₹0.00</span>
+                        </div>
+
+                        <div class="pos-summary-row" style="margin-top: 0.75rem; align-items: center;" id="paidAmountRow">
+                            <span>Cash / Paid (₹):</span>
+                            <input type="number" step="0.01" name="paid_amount" id="paidAmountInput" class="form-control" value="0.00" style="width: 110px; text-align: right; font-weight: bold; padding: 0.3rem 0.5rem;" oninput="updatePOSCalculations()">
+                        </div>
+
+                        <div class="pos-summary-row" style="margin-top: 0.5rem;">
+                            <span>Balance Due (Udhar):</span>
+                            <strong id="balanceDueDisplay" style="color: #dc2626;">₹0.00</strong>
+                        </div>
+                    </div>
+
+                    <div class="form-group" style="margin-top: 1rem;">
+                        <label class="form-label">Notes / Crop Details (Optional)</label>
+                        <textarea name="notes" class="form-control" rows="2" placeholder="e.g. Wheat sowing season, payment promised in 15 days..."></textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-lg" style="width: 100%; margin-top: 1rem; padding: 0.85rem;" id="submitSaleBtn">
+                        Complete Sale & Print Bill
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const productsCatalog = [
+    {% for prod in products %}
+    {
+        id: "{{ prod.id }}",
+        name: "{{ prod.name|escapejs }}",
+        price: parseFloat("{{ prod.selling_price }}"),
+        stock: parseFloat("{{ prod.stock_quantity }}"),
+        unit: "{{ prod.unit|escapejs }}"
+    }{% if not forloop.last %},{% endif %}
+    {% endfor %}
+];
+
+function onQuickSelectChange() {
+    const select = document.getElementById('quickProductSelect');
+    const opt = select.options[select.selectedIndex];
+    if (opt.value) {
+        const stock = opt.getAttribute('data-stock');
+        const unit = opt.getAttribute('data-unit');
+        document.getElementById('quickStockDisplay').value = stock + ' ' + unit;
+    } else {
+        document.getElementById('quickStockDisplay').value = '-';
+    }
+}
+
+function addSelectedProductToCart() {
+    const select = document.getElementById('quickProductSelect');
+    const opt = select.options[select.selectedIndex];
+    if (!opt.value) {
+        alert("Please select a product first.");
+        return;
+    }
+
+    const productId = opt.value;
+    const productName = opt.getAttribute('data-name');
+    const price = parseFloat(opt.getAttribute('data-price')) || 0;
+    const stock = parseFloat(opt.getAttribute('data-stock')) || 0;
+    const unit = opt.getAttribute('data-unit');
+    const qty = parseFloat(document.getElementById('quickQtyInput').value) || 1;
+
+    if (stock <= 0) {
+        alert("Warning: This product is out of stock (Stock: 0). You must inward stock via Purchases first.");
+        return;
+    }
+
+    if (qty > stock) {
+        alert("Requested quantity (" + qty + ") exceeds available stock (" + stock + ").");
+        return;
+    }
+
+    // Check if already in cart
+    const existingRow = document.querySelector(`.cart-row[data-product-id="${productId}"]`);
+    if (existingRow) {
+        const qtyInput = existingRow.querySelector('.item-qty');
+        const newQty = (parseFloat(qtyInput.value) || 0) + qty;
+        if (newQty > stock) {
+            alert("Total requested quantity (" + newQty + ") would exceed stock (" + stock + ").");
+            return;
+        }
+        qtyInput.value = newQty;
+        updateRowAmount(existingRow);
+    } else {
+        appendCartRow(productId, productName, qty, price, stock, unit);
+    }
+
+    // Reset quick inputs
+    select.selectedIndex = 0;
+    document.getElementById('quickStockDisplay').value = '-';
+    document.getElementById('quickQtyInput').value = '1';
+    updatePOSCalculations();
+}
+
+function addBlankRow() {
+    appendCartRow("", "", 1, 0, 9999, "unit");
+}
+
+function appendCartRow(productId, productName, qty, price, maxStock, unit) {
+    document.getElementById('emptyCartNotice').style.display = 'none';
+    const tbody = document.getElementById('posTableBody');
+    const tr = document.createElement('tr');
+    tr.className = 'cart-row';
+    if (productId) tr.setAttribute('data-product-id', productId);
+
+    let productOptions = '<option value="">-- Choose --</option>';
+    productsCatalog.forEach(p => {
+        const selected = (p.id == productId) ? 'selected' : '';
+        productOptions += `<option value="${p.id}" data-price="${p.price}" data-stock="${p.stock}" data-unit="${p.unit}" ${selected}>${p.name} (Stock: ${p.stock} ${p.unit})</option>`;
+    });
+
+    tr.innerHTML = `
+        <td>
+            <select name="item_product_id[]" class="form-select item-prod-select" onchange="onRowProductSelect(this)" required>
+                ${productOptions}
+            </select>
+        </td>
+        <td>
+            <input type="number" step="0.01" name="item_quantity[]" class="form-control item-qty" value="${qty}" min="0.01" max="${maxStock}" oninput="onQtyChange(this)" required>
+        </td>
+        <td>
+            <input type="number" step="0.01" name="item_unit_price[]" class="form-control item-price" value="${price.toFixed(2)}" oninput="updateRowAmount(this.closest('tr')); updatePOSCalculations();" required>
+        </td>
+        <td class="text-right" style="font-weight: 700;">
+            <span class="row-amount">₹${(qty * price).toFixed(2)}</span>
+        </td>
+        <td class="text-center">
+            <button type="button" class="btn btn-outline btn-sm" onclick="removeCartRow(this)" style="color: #ef4444;">✕</button>
+        </td>
+    `;
+    tbody.appendChild(tr);
+    updatePOSCalculations();
+}
+
+function onRowProductSelect(selectElem) {
+    const row = selectElem.closest('tr');
+    const opt = selectElem.options[selectElem.selectedIndex];
+    if (opt.value) {
+        const price = parseFloat(opt.getAttribute('data-price')) || 0;
+        const stock = parseFloat(opt.getAttribute('data-stock')) || 0;
+        row.setAttribute('data-product-id', opt.value);
+        row.querySelector('.item-price').value = price.toFixed(2);
+        const qtyInput = row.querySelector('.item-qty');
+        qtyInput.setAttribute('max', stock);
+        if (parseFloat(qtyInput.value) > stock) {
+            qtyInput.value = stock;
+        }
+    }
+    updateRowAmount(row);
+    updatePOSCalculations();
+}
+
+function onQtyChange(inputElem) {
+    const row = inputElem.closest('tr');
+    const maxStock = parseFloat(inputElem.getAttribute('max')) || 99999;
+    const currentVal = parseFloat(inputElem.value) || 0;
+    if (currentVal > maxStock) {
+        alert("Stock alert: Maximum available stock is " + maxStock);
+        inputElem.value = maxStock;
+    }
+    updateRowAmount(row);
+    updatePOSCalculations();
+}
+
+function updateRowAmount(row) {
+    const qty = parseFloat(row.querySelector('.item-qty').value) || 0;
+    const price = parseFloat(row.querySelector('.item-price').value) || 0;
+    const lineTotal = qty * price;
+    row.querySelector('.row-amount').textContent = '₹' + lineTotal.toFixed(2);
+}
+
+function removeCartRow(btn) {
+    btn.closest('tr').remove();
+    const rows = document.querySelectorAll('.cart-row');
+    if (rows.length === 0) {
+        document.getElementById('emptyCartNotice').style.display = 'block';
+    }
+    updatePOSCalculations();
+}
+
+function updatePOSCalculations() {
+    let subtotal = 0;
+    document.querySelectorAll('.cart-row').forEach(row => {
+        const qty = parseFloat(row.querySelector('.item-qty').value) || 0;
+        const price = parseFloat(row.querySelector('.item-price').value) || 0;
+        subtotal += (qty * price);
+    });
+
+    document.getElementById('subtotalDisplay').textContent = '₹' + subtotal.toFixed(2);
+
+    const discountInput = document.getElementById('discountInput');
+    let discount = parseFloat(discountInput.value) || 0;
+    if (discount > subtotal) {
+        discount = subtotal;
+        discountInput.value = discount.toFixed(2);
+    }
+
+    const netTotal = Math.max(0, subtotal - discount);
+    document.getElementById('netTotalDisplay').textContent = '₹' + netTotal.toFixed(2);
+
+    const mode = document.getElementById('paymentMode').value;
+    const paidInput = document.getElementById('paidAmountInput');
+
+    if (mode === 'CASH' || mode === 'UPI') {
+        paidInput.value = netTotal.toFixed(2);
+    } else if (mode === 'CREDIT') {
+        paidInput.value = '0.00';
+    }
+
+    const paid = parseFloat(paidInput.value) || 0;
+    const balanceDue = Math.max(0, netTotal - paid);
+    document.getElementById('balanceDueDisplay').textContent = '₹' + balanceDue.toFixed(2);
+}
+
+function onPaymentModeChange() {
+    const mode = document.getElementById('paymentMode').value;
+    if (mode === 'CREDIT') {
+        document.getElementById('paidAmountInput').value = '0.00';
+    }
+    updatePOSCalculations();
+}
+
+function onCustomerSelectChange() {
+    const select = document.getElementById('customerSelect');
+    const opt = select.options[select.selectedIndex];
+    if (opt.value) {
+        document.getElementById('customerNameInput').value = opt.text.split('(')[0].trim();
+        document.getElementById('customerPhoneInput').value = opt.getAttribute('data-phone') || '';
+    } else {
+        document.getElementById('customerNameInput').value = '';
+        document.getElementById('customerPhoneInput').value = '';
+    }
+}
+</script>
+{% endblock %}

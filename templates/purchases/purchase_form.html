@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+
+{% block title %}Record Inward Purchase Bill - Fertilizer Shop ERP{% endblock %}
+
+{% block content %}
+<div style="max-width: 960px; margin: 0 auto;">
+    <div style="margin-bottom: 1.25rem;">
+        <a href="{% url 'purchases:purchase_list' %}" style="font-size: 0.85rem;">← Back to Purchases</a>
+        <h1 class="page-title" style="margin-top: 0.5rem;">📥 New Inward Purchase Bill</h1>
+        <div class="page-subtitle">Record supplier invoice, incoming stock quantities, and actual cost per unit</div>
+    </div>
+
+    <form method="post" id="purchaseForm">
+        {% csrf_token %}
+
+        <!-- Header Info -->
+        <div class="card">
+            <div class="card-header">
+                <div class="card-title">1. Invoice & Supplier Details</div>
+            </div>
+            <div class="card-body">
+                <div class="form-row">
+                    <div class="form-col">
+                        <label class="form-label">Supplier *</label>
+                        <select name="supplier_id" class="form-select" required>
+                            <option value="">-- Select Supplier --</option>
+                            {% for supplier in suppliers %}
+                            <option value="{{ supplier.id }}">{{ supplier.name }} (Payable: ₹{{ supplier.current_balance|floatformat:2 }})</option>
+                            {% endfor %}
+                        </select>
+                        <small><a href="{% url 'purchases:supplier_create' %}" target="_blank">+ Register New Supplier</a></small>
+                    </div>
+                    <div class="form-col">
+                        <label class="form-label">Supplier Invoice / Bill No. *</label>
+                        <input type="text" name="invoice_number" class="form-control" placeholder="e.g. INV-2026-904" required>
+                    </div>
+                    <div class="form-col">
+                        <label class="form-label">Purchase Date *</label>
+                        <input type="date" name="purchase_date" class="form-control" value="{{ today }}" required>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dynamic Items Table -->
+        <div class="card">
+            <div class="card-header">
+                <div class="card-title">2. Inward Items (Stock & Cost)</div>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="addItemRow()">+ Add Another Product</button>
+            </div>
+            <div class="card-body" style="padding: 0;">
+                <table class="erp-table" id="itemsTable">
+                    <thead>
+                        <tr>
+                            <th style="width: 45%;">Product *</th>
+                            <th style="width: 18%;">Quantity *</th>
+                            <th style="width: 18%;">Unit Purchase Cost (₹) *</th>
+                            <th class="text-right" style="width: 14%;">Total Cost</th>
+                            <th style="width: 5%;"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="itemsBody">
+                        <tr class="item-row">
+                            <td>
+                                <select name="item_product_id[]" class="form-select product-select" onchange="onProductChange(this)" required>
+                                    <option value="">-- Choose Product --</option>
+                                    {% for prod in products %}
+                                    <option value="{{ prod.id }}" data-price="{{ prod.purchase_price }}" data-unit="{{ prod.unit }}">
+                                        {{ prod.name }} (Current: {{ prod.stock_quantity }} {{ prod.unit }})
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </td>
+                            <td>
+                                <input type="number" step="0.01" name="item_quantity[]" class="form-control qty-input" min="0.01" placeholder="Qty" oninput="calculateTotals()" required>
+                            </td>
+                            <td>
+                                <input type="number" step="0.01" name="item_unit_cost[]" class="form-control cost-input" placeholder="Cost" oninput="calculateTotals()" required>
+                            </td>
+                            <td class="text-right" style="font-weight: 600;">
+                                <span class="row-total">₹0.00</span>
+                            </td>
+                            <td class="text-center">
+                                <button type="button" class="btn btn-outline btn-sm" onclick="removeItemRow(this)" style="color: #ef4444;">✕</button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Payment & Summary -->
+        <div class="card">
+            <div class="card-header">
+                <div class="card-title">3. Payment & Settlement</div>
+            </div>
+            <div class="card-body">
+                <div class="form-row">
+                    <div class="form-col">
+                        <label class="form-label">Payment Mode</label>
+                        <select name="payment_mode" class="form-select" id="paymentMode" onchange="onPaymentModeChange()">
+                            <option value="CREDIT">Credit (Pay Later)</option>
+                            <option value="CASH">Cash</option>
+                            <option value="UPI">UPI / Bank Transfer</option>
+                            <option value="PARTIAL">Partial Payment</option>
+                        </select>
+                    </div>
+                    <div class="form-col">
+                        <label class="form-label">Amount Paid Now (₹)</label>
+                        <input type="number" step="0.01" name="paid_amount" id="paidAmount" class="form-control" value="0.00" oninput="calculateTotals()">
+                    </div>
+                    <div class="form-col">
+                        <label class="form-label">Pending Balance (Payable to Supplier)</label>
+                        <input type="text" id="pendingBalance" class="form-control" value="₹0.00" readonly style="background: #f8fafc; font-weight: bold; color: #dc2626;">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Bill Notes / Vehicle / Transport Details</label>
+                    <textarea name="notes" class="form-control" rows="2" placeholder="e.g. Transport LR #441, Delivered via Truck MH12..."></textarea>
+                </div>
+
+                <div style="background: #f8fafc; padding: 1.25rem; border-radius: 8px; border: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; margin-top: 1.25rem;">
+                    <div>
+                        <div style="font-size: 0.85rem; color: #64748b;">Total Inward Bill Amount:</div>
+                        <div style="font-size: 1.8rem; font-weight: 800; color: #059669;" id="grandTotalText">₹0.00</div>
+                    </div>
+                    <div style="display: flex; gap: 0.75rem;">
+                        <a href="{% url 'purchases:purchase_list' %}" class="btn btn-outline">Cancel</a>
+                        <button type="submit" class="btn btn-primary btn-lg">Save & Inward Stock</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function onProductChange(selectElem) {
+    const selectedOption = selectElem.options[selectElem.selectedIndex];
+    const row = selectElem.closest('.item-row');
+    const costInput = row.querySelector('.cost-input');
+    const defaultPrice = selectedOption.getAttribute('data-price');
+    if (defaultPrice && (!costInput.value || costInput.value == "0")) {
+        costInput.value = parseFloat(defaultPrice).toFixed(2);
+    }
+    calculateTotals();
+}
+
+function addItemRow() {
+    const tbody = document.getElementById('itemsBody');
+    const firstRow = tbody.querySelector('.item-row');
+    const newRow = firstRow.cloneNode(true);
+    
+    // Reset values in new row
+    newRow.querySelector('.product-select').selectedIndex = 0;
+    newRow.querySelector('.qty-input').value = '';
+    newRow.querySelector('.cost-input').value = '';
+    newRow.querySelector('.row-total').textContent = '₹0.00';
+    
+    tbody.appendChild(newRow);
+}
+
+function removeItemRow(btn) {
+    const rows = document.querySelectorAll('.item-row');
+    if (rows.length > 1) {
+        btn.closest('.item-row').remove();
+        calculateTotals();
+    } else {
+        alert("At least one product item row is required.");
+    }
+}
+
+function calculateTotals() {
+    let grandTotal = 0;
+    const rows = document.querySelectorAll('.item-row');
+    
+    rows.forEach(row => {
+        const qty = parseFloat(row.querySelector('.qty-input').value) || 0;
+        const cost = parseFloat(row.querySelector('.cost-input').value) || 0;
+        const lineTotal = qty * cost;
+        row.querySelector('.row-total').textContent = '₹' + lineTotal.toFixed(2);
+        grandTotal += lineTotal;
+    });
+
+    document.getElementById('grandTotalText').textContent = '₹' + grandTotal.toFixed(2);
+
+    const paidInput = document.getElementById('paidAmount');
+    const mode = document.getElementById('paymentMode').value;
+    
+    if (mode === 'CASH' || mode === 'UPI') {
+        paidInput.value = grandTotal.toFixed(2);
+    } else if (mode === 'CREDIT') {
+        paidInput.value = '0.00';
+    }
+
+    const paid = parseFloat(paidInput.value) || 0;
+    const balance = Math.max(0, grandTotal - paid);
+    document.getElementById('pendingBalance').value = '₹' + balance.toFixed(2);
+}
+
+function onPaymentModeChange() {
+    const mode = document.getElementById('paymentMode').value;
+    const paidInput = document.getElementById('paidAmount');
+    if (mode === 'CREDIT') {
+        paidInput.value = '0.00';
+    }
+    calculateTotals();
+}
+</script>
+{% endblock %}
