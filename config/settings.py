@@ -12,12 +12,16 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 
 
 
-from pathlib import Path
-from dotenv import load_dotenv
-import dj_database_url
 import os
+import re
+from pathlib import Path
+
+import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
+from dotenv import load_dotenv
 
 load_dotenv()
+IS_VERCEL = os.getenv('VERCEL') == '1'
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -27,12 +31,68 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv('elll7_93goiyt^4zd4*4jg@rui(c431vzyq&ah2@dbbb(0-j4r')
+SECRET_KEY = os.getenv('SECRET_KEY')
+if not SECRET_KEY:
+    raise ImproperlyConfigured('SECRET_KEY environment variable must be set.')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv('DEBUG', 'False').lower() == 'true'
+DEBUG = False if IS_VERCEL else os.getenv('DEBUG', 'False').lower() == 'true'
 
-ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
+
+def _csv_environment_values(name):
+    return [value.strip() for value in os.getenv(name, '').split(',') if value.strip()]
+
+
+VERCEL_HOSTS = []
+if IS_VERCEL:
+    for name in ('VERCEL_URL', 'VERCEL_BRANCH_URL', 'VERCEL_PROJECT_PRODUCTION_URL'):
+        host = os.getenv(name, '').strip()
+        if not host:
+            continue
+        if not re.fullmatch(r'[A-Za-z0-9.-]+', host):
+            raise ImproperlyConfigured(f'{name} must contain a hostname only.')
+        labels = host.split('.')
+        if (
+            len(host) > 253
+            or len(labels) < 2
+            or any(
+                not label
+                or len(label) > 63
+                or label.startswith('-')
+                or label.endswith('-')
+                for label in labels
+            )
+        ):
+            raise ImproperlyConfigured(f'{name} must contain a valid hostname.')
+        VERCEL_HOSTS.append(host.lower())
+    if not VERCEL_HOSTS:
+        raise ImproperlyConfigured(
+            'Vercel system environment variables must be enabled to provide the deployment hostname.'
+        )
+
+configured_hosts = _csv_environment_values('ALLOWED_HOSTS')
+if IS_VERCEL:
+    if '*' in configured_hosts:
+        raise ImproperlyConfigured('Wildcard ALLOWED_HOSTS is not supported on Vercel.')
+    ALLOWED_HOSTS = list(dict.fromkeys(configured_hosts + VERCEL_HOSTS))
+else:
+    ALLOWED_HOSTS = configured_hosts or ['localhost', '127.0.0.1']
+
+CSRF_TRUSTED_ORIGINS = _csv_environment_values('CSRF_TRUSTED_ORIGINS')
+if IS_VERCEL:
+    if any(not origin.startswith('https://') for origin in CSRF_TRUSTED_ORIGINS):
+        raise ImproperlyConfigured('Vercel CSRF_TRUSTED_ORIGINS entries must use HTTPS.')
+    CSRF_TRUSTED_ORIGINS = list(dict.fromkeys(
+        CSRF_TRUSTED_ORIGINS + [f'https://{host}' for host in VERCEL_HOSTS]
+    ))
+
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https') if IS_VERCEL else None
+SECURE_SSL_REDIRECT = IS_VERCEL
+SECURE_HSTS_SECONDS = 3600 if IS_VERCEL else 0
+SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+SECURE_HSTS_PRELOAD = False
+SESSION_COOKIE_SECURE = IS_VERCEL
+CSRF_COOKIE_SECURE = IS_VERCEL
 
 
 # Application definition
@@ -84,13 +144,24 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-DATABASES = {
-    'default': dj_database_url.config(
-        default=os.getenv('DATABASE_URL'),
-        conn_max_age=600,
-        ssl_require=True
-    )
-}
+if os.getenv('VERCEL') == '1':
+    database_url = os.getenv('DATABASE_URL')
+    if not database_url:
+        raise ImproperlyConfigured('DATABASE_URL must be set when running on Vercel.')
+    DATABASES = {
+        'default': dj_database_url.config(
+            default=database_url,
+            conn_max_age=600,
+            ssl_require=True
+        )
+    }
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
 
 
 # Password validation

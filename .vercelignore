@@ -1,0 +1,10 @@
+.env
+.env.*
+*.sqlite3
+*.db
+*.bak
+backups/
+CrisisCode.java
+.venv/
+venv/
+env/

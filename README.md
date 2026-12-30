@@ -1,6 +1,6 @@
-# 🌱 Fertilizer Shop ERP (Local-Only System for Windows)
+# 🌱 Fertilizer Shop ERP (Local-First with Vercel Production)
 
-A complete, local-first management system designed specifically for fertilizer, seed, and pesticide retail shops. Built with **Django 6.1** and **SQLite**, designed to run completely offline on Windows without requiring internet access, cloud hosting, or paid API subscriptions.
+A management system designed specifically for fertilizer, seed, and pesticide retail shops. Built with **Django 6.1**, it uses the existing **SQLite** database for local Windows development and **Neon PostgreSQL** for Vercel deployments.
 
 ---
 
@@ -23,6 +23,22 @@ Open PowerShell or Command Prompt in the project folder and run:
 Open your browser and navigate to:
 
 **http://127.0.0.1:8000/**
+
+---
+
+## ☁️ Vercel Production Deployment
+
+Vercel detects Django from `manage.py`, uses the configured WSGI application, and automatically collects static files when `STATIC_ROOT` is configured. Static files are served from the Vercel CDN; no extra Vercel config file or static-files dependency is required.
+
+Enable Vercel system environment variables and configure these values in the Vercel Production environment:
+
+- `SECRET_KEY`: generate a new secret value and keep it only in the environment.
+- `DATABASE_URL`: the Neon PostgreSQL connection URL.
+- `DEBUG`: set to `False`.
+- `ALLOWED_HOSTS`: optionally list additional custom domains as comma-separated hostnames. Vercel deployment and production hostnames are added automatically.
+- `CSRF_TRUSTED_ORIGINS`: optionally list additional custom origins as comma-separated `https://` origins. Vercel deployment and production origins are added automatically.
+
+Local development continues to use `db.sqlite3`; its records are not copied to Neon. The current email backend writes to the console and does not deliver production email. Database migrations must be managed separately; Vercel's Django build does not run them automatically.
 
 ---
 
@@ -167,7 +183,7 @@ The automated test suite includes 19 tests covering:
 
 ## 🔒 Security & Privacy
 
-- This application is designed primarily for local use on Windows.
+- Local development uses SQLite on Windows; Vercel production uses Neon PostgreSQL.
 - Never commit `.env` files, database files, backups, credentials, or private business information to a public repository.
 - Create your own administrator account during initial setup.
 - Keep database backups in a secure location.
@@ -180,7 +196,7 @@ The automated test suite includes 19 tests covering:
 ## 🛠️ Technology Stack
 
 - **Backend:** Python, Django
-- **Database:** SQLite
+- **Database:** SQLite locally; Neon PostgreSQL on Vercel
 - **Frontend:** HTML, CSS, JavaScript, Bootstrap
 - **Platform:** Windows
 - **Server:** Django Development Server (Localhost)
@@ -192,7 +208,7 @@ The automated test suite includes 19 tests covering:
 
 The Fertilizer Shop ERP aims to simplify daily retail shop operations by bringing billing, inventory, customer credit management, supplier accounts, expenses, and financial reporting into one centralized local application.
 
-It is designed to reduce manual record-keeping, improve transaction tracking, and provide better visibility into shop operations while keeping business data stored locally.
+It is designed to reduce manual record-keeping, improve transaction tracking, and provide better visibility into shop operations. Local records remain in SQLite; production records use Neon PostgreSQL.
 
 ---
 
